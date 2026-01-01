@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <title>日常チェックリスト</title>
+  <style>
+    :root {
+      --bg-color: #f9f9f9;
+      --primary-color: #333;
+      --accent-color: #4CAF50;
+      --border-color: #ddd;
+      --checked-bg: #e0f4e0;
+      --blue-button: #007BFF;
+      --blue-button-hover: #0056b3;
+    }
+
+    body {
+      font-family: sans-serif;
+      background: var(--bg-color);
+      color: var(--primary-color);
+      max-width: 600px;
+      margin: 40px auto;
+      padding: 20px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+    }
+
+    h1 {
+      font-size: 1.5em;
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .item {
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background-color: white;
+      transition: background-color 0.2s;
+    }
+
+    .item.checked {
+      background-color: var(--checked-bg);
+    }
+
+    .item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-grow: 1;
+    }
+
+    .label-text {
+      min-width: 140px;
+    }
+
+    .timestamp {
+      font-size: 0.85em;
+      color: #666;
+      margin-left: 28px;
+      margin-top: 4px;
+      display: block;
+    }
+
+    .delete-btn {
+      font-size: 0.8em;
+      background: none;
+      border: none;
+      color: #888;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .delete-btn:hover {
+      color: #c00;
+    }
+
+    button, input[type="text"] {
+      margin-top: 10px;
+      width: 100%;
+      padding: 10px;
+      font-size: 1em;
+      box-sizing: border-box;
+    }
+
+    button.blue {
+      background-color: var(--blue-button);
+      color: white;
+      border: none;
+      border-radius: 4px;
+    }
+
+    button.blue:hover {
+      background-color: var(--blue-button-hover);
+    }
+
+    #controls {
+      margin-top: 20px;
+    }
+
+    #new-item-section {
+      margin-top: 30px;
+    }
+  </style>
+</head>
+<body>
+  <h1>日常チェックリスト</h1>
+
+  <div id="items-container"></div>
+
+  <div id="controls">
+    <button type="button" class="blue" onclick="uncheckAll()">すべてのチェックをオフ</button>
+  </div>
+
+  <div id="new-item-section">
+    <input type="text" id="new-item-input" placeholder="新しい項目を追加">
+    <button type="button" class="blue" onclick="addNewItem()">項目を追加</button>
+  </div>
+
+  <script>
+    const itemsKey = "checklist-items";
+
+    function formatDate(date) {
+      return date.toLocaleString("ja-JP", {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      });
+    }
+
+    function getItems() {
+      const saved = localStorage.getItem(itemsKey);
+      return saved ? JSON.parse(saved) : [
+        { id: "lock-door", label: "鍵の施錠" },
+        { id: "lock-window", label: "窓の施錠" },
+        { id: "turn-off-light", label: "部屋の消灯" }
+      ];
+    }
+
+    function saveItems(items) {
+      localStorage.setItem(itemsKey, JSON.stringify(items));
+    }
+
+    function renderChecklist() {
+      const container = document.getElementById("items-container");
+      container.innerHTML = "";
+      const items = getItems();
+
+      items.forEach(item => {
+        const wrapper = document.createElement("div");
+        wrapper.className = "item";
+
+        const topRow = document.createElement("div");
+        topRow.className = "item-top";
+
+        const left = document.createElement("div");
+        left.className = "item-left";
+
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.id = item.id;
+
+        const label = document.createElement("label");
+        label.textContent = item.label;
+        label.setAttribute("for", item.id);
+        label.className = "label-text";
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.textContent = "削除";
+        deleteBtn.className = "delete-btn";
+        deleteBtn.type = "button";
+        deleteBtn.onclick = () => deleteItem(item.id);
+
+        topRow.appendChild(left);
+        topRow.appendChild(deleteBtn);
+
+        left.appendChild(checkbox);
+        left.appendChild(label);
+
+        const timestamp = document.createElement("span");
+        timestamp.className = "timestamp";
+        timestamp.id = "time-" + item.id;
+
+        wrapper.appendChild(topRow);
+        wrapper.appendChild(timestamp);
+        container.appendChild(wrapper);
+
+        const savedChecked = localStorage.getItem(item.id);
+        const savedTime = localStorage.getItem(item.id + "-time");
+        checkbox.checked = savedChecked === "true";
+        if (checkbox.checked && savedTime) {
+          timestamp.textContent = `（${savedTime} に実行）`;
+          wrapper.classList.add("checked");
+        }
+
+        checkbox.addEventListener("change", () => {
+          if (checkbox.checked) {
+            const now = formatDate(new Date());
+            localStorage.setItem(item.id, "true");
+            localStorage.setItem(item.id + "-time", now);
+            timestamp.textContent = `（${now} に実行）`;
+            wrapper.classList.add("checked");
+          } else {
+            localStorage.setItem(item.id, "false");
+            localStorage.removeItem(item.id + "-time");
+            timestamp.textContent = "";
+            wrapper.classList.remove("checked");
+          }
+        });
+      });
+    }
+
+    function addNewItem() {
+      const input = document.getElementById("new-item-input");
+      const label = input.value.trim();
+      if (!label) return;
+      const id = `item-${Date.now()}`;
+      const items = getItems();
+      items.push({ id, label });
+      saveItems(items);
+      input.value = "";
+      renderChecklist();
+    }
+
+    function deleteItem(id) {
+      if (!confirm("この項目を削除しますか？")) return;
+      let items = getItems();
+      items = items.filter(item => item.id !== id);
+      saveItems(items);
+      localStorage.removeItem(id);
+      localStorage.removeItem(id + "-time");
+      renderChecklist();
+    }
+
+    function uncheckAll() {
+      const items = getItems();
+      items.forEach(item => {
+        localStorage.setItem(item.id, "false");
+        localStorage.removeItem(item.id + "-time");
+      });
+      renderChecklist();
+    }
+
+    renderChecklist();
+  </script>
+</body>
+</html>
